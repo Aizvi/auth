@@ -89,6 +89,18 @@ bun run lint
 
 ## Releasing
 
+Releases are automated via the [Changesets GitHub Action](https://github.com/changesets/action):
+
+1. On your PR, run `bun run changeset` to describe the change and choose a version bump.
+   Commit the generated `.changeset/*.md` file alongside your code changes.
+2. Once the PR is merged to `main`, the release workflow opens (or updates) a
+   **"Version Packages"** pull request that applies the version bump(s) and updates each
+   package's changelog.
+3. Merging that PR triggers the workflow to build both packages and publish them to npm
+   automatically. No manual `npm publish` step required.
+
+To do any of this manually instead (e.g. for a one-off local release):
+
 ```bash
 bun run changeset   # describe the change, choose a version bump
 bun run version     # apply version bumps + update changelogs
