@@ -2,7 +2,31 @@
   "name": "@aizvi/auth",
   "version": "1.0.0",
   "description": "Framework-agnostic, database-agnostic auth core: signup, login, email verification, password reset, and JWT sessions for web + mobile clients.",
+  "keywords": [
+    "auth",
+    "authentication",
+    "jwt",
+    "express",
+    "session",
+    "login",
+    "signup",
+    "password-reset",
+    "email-verification",
+    "refresh-token",
+    "rest-api",
+    "typescript",
+    "backend"
+  ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aizvi/auth.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/Aizvi/auth/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/Aizvi/auth/issues"
+  },
   "type": "commonjs",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
