@@ -18,6 +18,15 @@
     "backend"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aizvi/auth.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/Aizvi/auth/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/Aizvi/auth/issues"
+  },
   "type": "commonjs",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
