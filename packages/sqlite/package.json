@@ -1,6 +1,6 @@
 {
   "name": "@aizvi/auth-sqlite",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SQLite storage adapter for @aizvi/auth. Uses bun:sqlite under Bun and better-sqlite3 under Node.js, chosen automatically.",
   "keywords": [
     "auth",
@@ -54,7 +54,7 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@aizvi/auth": "^1.0.0"
+    "@aizvi/auth": "^1.0.1"
   },
   "optionalDependencies": {
     "better-sqlite3": "^11.5.0"
