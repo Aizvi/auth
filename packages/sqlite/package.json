@@ -2,6 +2,17 @@
   "name": "@aizvi/auth-sqlite",
   "version": "1.0.0",
   "description": "SQLite storage adapter for @aizvi/auth. Uses bun:sqlite under Bun and better-sqlite3 under Node.js, chosen automatically.",
+  "keywords": [
+    "auth",
+    "authentication",
+    "sqlite",
+    "better-sqlite3",
+    "bun-sqlite",
+    "database-adapter",
+    "storage-adapter",
+    "bun",
+    "typescript"
+  ],
   "license": "MIT",
   "type": "commonjs",
   "main": "./dist/index.cjs",
