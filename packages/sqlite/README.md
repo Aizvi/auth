@@ -1,8 +1,8 @@
 # @aizvi/auth-sqlite
 
 A SQLite storage adapter for [`@aizvi/auth`](https://www.npmjs.com/package/@aizvi/auth).
-Point it at a `.sqlite` file (or a database connection you already have) and
-your auth system has somewhere to store users and sessions — no separate
+Point it at a `.sqlite` file, or a database connection you already have, and
+your auth system has somewhere to store users and sessions. No separate
 database server needed.
 
 It creates its own `users` and `mobile_auth_sessions` tables the first time
@@ -36,26 +36,26 @@ app.use(
 );
 ```
 
-The file — and any missing parent directories — is created automatically if
-it doesn't already exist, with `journal_mode = WAL` and `foreign_keys = ON`
-set for you.
+The file, and any missing parent directories, is created automatically if it
+doesn't already exist, with `journal_mode = WAL` and `foreign_keys = ON` set
+for you.
 
 ### Which driver does this use?
 
 `sqliteAdapter()` picks the right driver automatically based on where your
 code is running, so you never have to think about it:
 
-- Running under **Bun** → uses Bun's built-in [`bun:sqlite`](https://bun.sh/docs/api/sqlite).
-- Running under **Node.js** → uses [`better-sqlite3`](https://github.com/WiseLibs/better-sqlite3).
+- Running under **Bun**: uses Bun's built in [`bun:sqlite`](https://bun.sh/docs/api/sqlite).
+- Running under **Node.js**: uses [`better-sqlite3`](https://github.com/WiseLibs/better-sqlite3).
 
-Same function, same behavior, either way — nothing in your code needs to
+Same function, same behavior, either way. Nothing in your code needs to
 change if you switch runtimes.
 
 ## Already have a SQLite connection? Use that instead
 
-If your app already opens its own SQLite connection — for example with
-Node's built-in [`node:sqlite`](https://nodejs.org/api/sqlite.html), or a
-`better-sqlite3` instance configured with your own options — you don't need
+If your app already opens its own SQLite connection, for example with
+Node's built in [`node:sqlite`](https://nodejs.org/api/sqlite.html), or a
+`better-sqlite3` instance configured with your own options, you don't need
 `sqliteAdapter()` to open a second one. Hand your existing connection
 straight to `createSqliteAuthAdapter()` instead:
 
@@ -78,16 +78,62 @@ app.use(
 );
 ```
 
-This works with **any** driver that can `exec()` SQL, `prepare()` a
-statement, and `run()`/`get()` it — which covers `node:sqlite`,
-`better-sqlite3`, and `bun:sqlite` — so you only ever have one open
-connection to your database, shared between your auth tables and everything
-else your app stores.
+This works with any driver that can `exec()` SQL, `prepare()` a statement,
+and `run()` or `get()` it, which covers `node:sqlite`, `better-sqlite3`, and
+`bun:sqlite`. That way you only ever have one open connection to your
+database, shared between your auth tables and everything else your app
+stores.
 
 If you're adding auth to an app that already has its own `users` table with
 the same columns this package expects (see [Schema](#schema) below),
-`createSqliteAuthAdapter()` will simply use it as-is — it only creates the
-tables if they don't already exist.
+`createSqliteAuthAdapter()` simply uses it as is. It only creates the tables
+if they don't already exist.
+
+### More examples
+
+**Using `better-sqlite3` with your own options, instead of the defaults
+`sqliteAdapter()` picks:**
+
+```ts
+import Database from 'better-sqlite3';
+import { createSqliteAuthAdapter } from '@aizvi/auth-sqlite';
+
+const db = new Database('./data.sqlite', { timeout: 5000, readonly: false });
+db.pragma('journal_mode = WAL');
+
+const adapter = createSqliteAuthAdapter(db);
+```
+
+**Sharing one connection between auth and the rest of your app:**
+
+```ts
+import { DatabaseSync } from 'node:sqlite';
+import { createSqliteAuthAdapter } from '@aizvi/auth-sqlite';
+
+// Your app's single, shared database connection, used everywhere.
+export const db = new DatabaseSync('./data.sqlite');
+db.exec('PRAGMA journal_mode = WAL');
+db.exec('PRAGMA foreign_keys = ON');
+
+// Your own tables, created however you already do it.
+db.exec('CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY, title TEXT NOT NULL)');
+
+// The auth adapter reuses the exact same connection and file.
+export const authAdapter = createSqliteAuthAdapter(db);
+```
+
+**Running the migration yourself, ahead of time:**
+
+```ts
+import { DatabaseSync } from 'node:sqlite';
+import { migrate, createSqliteAuthAdapter } from '@aizvi/auth-sqlite';
+
+const db = new DatabaseSync('./data.sqlite');
+migrate(db); // creates users / mobile_auth_sessions if they don't exist yet
+
+// ...later, once you're ready to build the router:
+const adapter = createSqliteAuthAdapter(db);
+```
 
 ## Schema
 
@@ -118,8 +164,8 @@ CREATE TABLE IF NOT EXISTS mobile_auth_sessions (
 );
 ```
 
-Only the SHA-256 hash of a refresh token is ever stored — never the raw
-token itself.
+Only the SHA-256 hash of a refresh token is ever stored, never the raw token
+itself.
 
 ## API
 
@@ -130,18 +176,18 @@ token itself.
 | `file` | yes      | Path to the SQLite file. Created automatically, including parent directories, if it doesn't exist. |
 
 Returns an adapter ready to pass to `createAuthRouter`. Also has a
-`.close()` method if you need to close the connection manually (most apps
-never need to call this).
+`.close()` method if you need to close the connection manually. Most apps
+never need to call this.
 
 ### `createSqliteAuthAdapter(db)`
 
-Takes an already-open database connection (anything implementing `exec`,
-`prepare().run()/.get()`, and `close()` — see [`src/driver.ts`](./src/driver.ts)
+Takes an already open database connection (anything implementing `exec`,
+`prepare().run()`/`.get()`, and `close()`; see [`src/driver.ts`](./src/driver.ts)
 for the exact minimal interface) and returns the same kind of adapter.
 
 ### `migrate(db)`
 
-Runs the table-creation step on its own, if you want to control exactly
+Runs the table creation step on its own, if you want to control exactly
 when it happens rather than letting `sqliteAdapter`/`createSqliteAuthAdapter`
 run it for you automatically.
 
