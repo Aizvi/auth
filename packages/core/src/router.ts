@@ -5,7 +5,7 @@ import type { CookieConfig } from './cookie';
 import { authMiddleware } from './middleware';
 import type { AuthenticatedRequest } from './middleware';
 import { AuthError, createAuthService } from './service';
-import type { AuthAdapter, EmailSender } from './types';
+import type { AuthAdapter, EmailSender, PublicUser, User } from './types';
 
 export interface AuthRouterConfig {
   adapter: AuthAdapter;
@@ -26,6 +26,33 @@ export interface AuthRouterConfig {
   verificationCodeCooldownSeconds?: number;
   /** Minutes before a verification/reset code expires. Default: 15. */
   verificationCodeExpiryMinutes?: number;
+  /** Digits in a generated verification/reset code. Default: 6. Ignored if `generateVerificationCode` is set. */
+  verificationCodeLength?: number;
+  /** Fully custom verification/reset code generator, in place of the default numeric CSPRNG one. */
+  generateVerificationCode?: () => string;
+  /**
+   * Shapes every JSON success body. Receives the HTTP status code, message, and
+   * optional payload; returns whatever object should be sent as the response body.
+   * Default: `{ success: true, message, data }`.
+   */
+  formatSuccessResponse?: (statusCode: number, message: string, data?: unknown) => unknown;
+  /**
+   * Shapes every JSON error body. Receives the HTTP status code, message, and the
+   * optional `AuthError` code. Default: `{ success: false, message, code }`.
+   */
+  formatErrorResponse?: (statusCode: number, message: string, code?: string) => unknown;
+  /** Overrides how the web session cookie is written. Default: a single httpOnly cookie. */
+  setAuthCookie?: (res: Response, token: string, cookieConfig: CookieConfig) => void;
+  /** Overrides how the web session cookie is cleared. Must pair with `setAuthCookie`. */
+  clearAuthCookie?: (res: Response, cookieConfig: CookieConfig) => void;
+  /** Shapes the `user` object returned by `GET /me`. Default: `{ id, email }`. */
+  mapMeUser?: (user: User) => unknown;
+  /**
+   * Fires after a signup verification code is successfully confirmed (not on
+   * later already-verified re-checks). Never awaited and never allowed to
+   * reject into the response — failures are the hook's own responsibility.
+   */
+  onEmailVerified?: (user: PublicUser) => void | Promise<void>;
 }
 
 function isMobileClient(req: Request): boolean {
@@ -63,9 +90,41 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
     refreshTokenDays: userConfig.refreshTokenDays ?? 90,
     verificationCodeCooldownSeconds: userConfig.verificationCodeCooldownSeconds ?? 60,
     verificationCodeExpiryMinutes: userConfig.verificationCodeExpiryMinutes ?? 15,
+    verificationCodeLength: userConfig.verificationCodeLength,
+    generateVerificationCode: userConfig.generateVerificationCode,
   });
 
   const router = Router();
+
+  function respondSuccess(res: Response, statusCode: number, message: string, data?: unknown) {
+    const body = userConfig.formatSuccessResponse
+      ? userConfig.formatSuccessResponse(statusCode, message, data)
+      : { success: true, message, data };
+    res.status(statusCode).json(body);
+  }
+
+  function respondError(res: Response, statusCode: number, message: string, code?: string) {
+    const body = userConfig.formatErrorResponse
+      ? userConfig.formatErrorResponse(statusCode, message, code)
+      : { success: false, message, code };
+    res.status(statusCode).json(body);
+  }
+
+  function writeAuthCookie(res: Response, token: string) {
+    if (userConfig.setAuthCookie) {
+      userConfig.setAuthCookie(res, token, cookieConfig);
+    } else {
+      setAuthCookie(res, token, cookieConfig);
+    }
+  }
+
+  function writeClearAuthCookie(res: Response) {
+    if (userConfig.clearAuthCookie) {
+      userConfig.clearAuthCookie(res, cookieConfig);
+    } else {
+      clearAuthCookie(res, cookieConfig);
+    }
+  }
 
   async function sendAuthResult(
     req: Request,
@@ -75,21 +134,21 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
   ) {
     if (isMobileClient(req)) {
       const mobileAuth = await service.createMobileAuthPayload(result.user.id);
-      res.json({ success: true, message, data: mobileAuth });
+      respondSuccess(res, 200, message, mobileAuth);
       return;
     }
 
     if (result.token) {
-      setAuthCookie(res, result.token, cookieConfig);
+      writeAuthCookie(res, result.token);
     }
-    res.json({ success: true, message, data: { user: result.user } });
+    respondSuccess(res, 200, message, { user: result.user });
   }
 
   router.post(
     '/signup',
     wrapAsync(async (req, res) => {
       const result = await service.signup(req.body ?? {});
-      res.status(result.statusCode).json({ success: true, message: result.message });
+      respondSuccess(res, result.statusCode, result.message);
     })
   );
 
@@ -98,8 +157,14 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
     wrapAsync(async (req, res) => {
       const result = await service.verifyEmail(req.body ?? {});
       if (!result.token || !result.user) {
-        res.json({ success: true, message: result.message });
+        respondSuccess(res, 200, result.message);
         return;
+      }
+      if (userConfig.onEmailVerified) {
+        const user = result.user;
+        Promise.resolve()
+          .then(() => userConfig.onEmailVerified!(user))
+          .catch(() => {});
       }
       await sendAuthResult(req, res, result.message, result);
     })
@@ -109,7 +174,7 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
     '/resend-verification',
     wrapAsync(async (req, res) => {
       const result = await service.resendVerification(req.body ?? {});
-      res.json({ success: true, message: result.message });
+      respondSuccess(res, 200, result.message);
     })
   );
 
@@ -125,7 +190,7 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
     '/refresh',
     wrapAsync(async (req, res) => {
       const result = await service.refresh(req.body ?? {});
-      res.json({ success: true, message: 'Session refreshed', data: result });
+      respondSuccess(res, 200, 'Session refreshed', result);
     })
   );
 
@@ -133,7 +198,7 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
     '/forgot-password',
     wrapAsync(async (req, res) => {
       const result = await service.forgotPassword(req.body ?? {});
-      res.json({ success: true, message: result.message });
+      respondSuccess(res, 200, result.message);
     })
   );
 
@@ -141,7 +206,7 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
     '/reset-password',
     wrapAsync(async (req, res) => {
       const result = await service.resetPassword(req.body ?? {});
-      res.json({ success: true, message: result.message });
+      respondSuccess(res, 200, result.message);
     })
   );
 
@@ -151,11 +216,17 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
     wrapAsync(async (req, res) => {
       const userId = (req as AuthenticatedRequest).user?.id;
       if (!userId) {
-        res.status(401).json({ success: false, message: 'Unauthorized' });
+        respondError(res, 401, 'Unauthorized');
         return;
       }
-      const result = await service.getMe(userId);
-      res.json({ success: true, message: 'OK', data: result });
+      const user = await userConfig.adapter.findUserById(userId);
+      if (!user) {
+        throw new AuthError('User not found', 404);
+      }
+      const meUser = userConfig.mapMeUser
+        ? userConfig.mapMeUser(user)
+        : { id: user.id, email: user.email };
+      respondSuccess(res, 200, 'OK', { user: meUser });
     })
   );
 
@@ -163,8 +234,8 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
     '/logout',
     wrapAsync(async (req, res) => {
       await service.logout(req.body ?? {});
-      clearAuthCookie(res, cookieConfig);
-      res.json({ success: true, message: 'Signed out' });
+      writeClearAuthCookie(res);
+      respondSuccess(res, 200, 'Signed out');
     })
   );
 
@@ -174,10 +245,10 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
       return;
     }
     if (err instanceof AuthError) {
-      res.status(err.status).json({ success: false, message: err.message, code: err.code });
+      respondError(res, err.status, err.message, err.code);
       return;
     }
-    res.status(500).json({ success: false, message: 'Internal server error' });
+    respondError(res, 500, 'Internal server error');
   });
 
   return router;

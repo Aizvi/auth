@@ -19,7 +19,7 @@
     },
     "packages/core": {
       "name": "@aizvi/auth",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "bcryptjs": "^2.4.3",
         "jsonwebtoken": "^9.0.2",
@@ -38,7 +38,7 @@
     },
     "packages/sqlite": {
       "name": "@aizvi/auth-sqlite",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "devDependencies": {
         "@aizvi/auth": "workspace:*",
         "@types/better-sqlite3": "^7.6.11",
@@ -50,7 +50,7 @@
         "better-sqlite3": "^11.5.0",
       },
       "peerDependencies": {
-        "@aizvi/auth": "^1.0.0",
+        "@aizvi/auth": "^1.0.1",
       },
     },
   },

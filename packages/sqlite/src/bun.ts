@@ -3,6 +3,9 @@ import { createSqliteAuthAdapter } from './adapter';
 import type { SqliteAuthAdapter } from './adapter';
 
 export { migrate } from './schema';
+export { createSqliteAuthAdapter } from './adapter';
+export type { SqliteAuthAdapter } from './adapter';
+export type { SqlDriver, SqlStatement } from './driver';
 
 export interface SqliteAdapterOptions {
   /** Path to the SQLite file. Created automatically if it doesn't exist. */
