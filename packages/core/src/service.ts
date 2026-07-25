@@ -29,6 +29,18 @@ export interface AuthServiceConfig {
   refreshTokenDays: number;
   verificationCodeCooldownSeconds: number;
   verificationCodeExpiryMinutes: number;
+  /**
+   * Digits in a generated verification/reset code. Default: 6. Ignored if
+   * `generateVerificationCode` is also set.
+   */
+  verificationCodeLength?: number;
+  /**
+   * Generates a verification/reset code. Defaults to a numeric CSPRNG code
+   * `verificationCodeLength` digits long. Override this for a different length,
+   * alphabet, or scheme entirely — the core never assumes a specific format when
+   * comparing a submitted code, so any string generator/comparator pair works.
+   */
+  generateVerificationCode?: () => string;
 }
 
 function toPublicUser(user: User): PublicUser {
@@ -63,6 +75,8 @@ export function createAuthService(config: AuthServiceConfig) {
     verificationCodeCooldownSeconds,
     verificationCodeExpiryMinutes,
   } = config;
+  const makeVerificationCode =
+    config.generateVerificationCode ?? (() => generateVerificationCode(config.verificationCodeLength));
 
   function assertVerificationCooldown(user: User): void {
     if (!user.updatedAt || verificationCodeCooldownSeconds <= 0) {
@@ -91,7 +105,7 @@ export function createAuthService(config: AuthServiceConfig) {
     if (existing) {
       if (!existing.isVerified) {
         assertVerificationCooldown(existing);
-        const code = generateVerificationCode();
+        const code = makeVerificationCode();
         await adapter.updateUser(existing.id, {
           verificationCode: code,
           verificationExpiresAt: codeExpiry(verificationCodeExpiryMinutes),
@@ -105,7 +119,7 @@ export function createAuthService(config: AuthServiceConfig) {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const code = generateVerificationCode();
+    const code = makeVerificationCode();
     await adapter.createUser({
       email,
       passwordHash,
@@ -159,7 +173,7 @@ export function createAuthService(config: AuthServiceConfig) {
 
     assertVerificationCooldown(user);
 
-    const code = generateVerificationCode();
+    const code = makeVerificationCode();
     await adapter.updateUser(user.id, {
       verificationCode: code,
       verificationExpiresAt: codeExpiry(verificationCodeExpiryMinutes),
@@ -240,7 +254,7 @@ export function createAuthService(config: AuthServiceConfig) {
       return { message: 'If that email exists, a reset code has been sent.' };
     }
 
-    const code = generateVerificationCode();
+    const code = makeVerificationCode();
     await adapter.updateUser(user.id, {
       resetCode: code,
       resetExpiresAt: codeExpiry(verificationCodeExpiryMinutes),

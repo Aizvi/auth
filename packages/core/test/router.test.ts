@@ -114,3 +114,160 @@ describe('auth router', () => {
     expect(cookie).toContain('auth_token=;');
   });
 });
+
+describe('auth router with custom config hooks', () => {
+  let server: Server;
+  let baseUrl: string;
+  let mailer: MemoryMailer;
+  let verifiedUsers: string[];
+
+  beforeAll(async () => {
+    const app = express();
+    app.use(express.json());
+    mailer = createMemoryMailer();
+    verifiedUsers = [];
+    app.use(
+      '/auth',
+      createAuthRouter({
+        adapter: createMemoryAdapter(),
+        mailer,
+        jwtSecret: 'test-secret',
+        cookieName: 'custom_session',
+        verificationCodeLength: 7,
+        formatSuccessResponse: (statusCode, message, data) => ({
+          status: statusCode,
+          status_message: 'OK',
+          message,
+          ...(data !== undefined ? { data } : {}),
+        }),
+        formatErrorResponse: (statusCode, message, code) => ({
+          status: statusCode,
+          status_message: 'ERROR',
+          message,
+          ...(code ? { code } : {}),
+        }),
+        setAuthCookie: (res, token, cookieConfig) => {
+          res.setHeader('Set-Cookie', [
+            `${cookieConfig.name}=${token}; Path=/; HttpOnly`,
+            'hint=1; Path=/',
+          ]);
+        },
+        clearAuthCookie: (res, cookieConfig) => {
+          res.setHeader('Set-Cookie', [
+            `${cookieConfig.name}=; Path=/; Max-Age=0`,
+            'hint=; Path=/; Max-Age=0',
+          ]);
+        },
+        mapMeUser: (user) => ({ id: user.id, email: user.email, verified: user.isVerified }),
+        onEmailVerified: (user) => {
+          verifiedUsers.push(user.email);
+        },
+      })
+    );
+
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, () => resolve());
+    });
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    baseUrl = `http://127.0.0.1:${port}`;
+  });
+
+  afterAll(() => {
+    server.close();
+  });
+
+  test('formatSuccessResponse/formatErrorResponse reshape the envelope, verificationCodeLength changes the code length', async () => {
+    const res = await fetch(`${baseUrl}/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'hooked@test.com', password: 'password123' }),
+    });
+    const body = (await res.json()) as {
+      status: number;
+      status_message: string;
+      success?: boolean;
+    };
+    expect(body.status).toBe(201);
+    expect(body.status_message).toBe('OK');
+    expect('success' in body).toBe(false);
+
+    const code = mailer.sentVerification.find((entry) => entry.email === 'hooked@test.com')!.code;
+    expect(code.length).toBe(7);
+
+    const errRes = await fetch(`${baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'nope@test.com', password: 'wrong' }),
+    });
+    const errBody = (await errRes.json()) as { status: number; status_message: string };
+    expect(errRes.status).toBe(401);
+    expect(errBody.status).toBe(401);
+    expect(errBody.status_message).toBe('ERROR');
+  });
+
+  test('setAuthCookie/clearAuthCookie overrides are used instead of the defaults', async () => {
+    await fetch(`${baseUrl}/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'cookie@test.com', password: 'password123' }),
+    });
+    const code = mailer.sentVerification.find((entry) => entry.email === 'cookie@test.com')!.code;
+    const verifyRes = await fetch(`${baseUrl}/auth/verify-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'cookie@test.com', code }),
+    });
+    const cookie = verifyRes.headers.get('set-cookie');
+    expect(cookie).toContain('custom_session=');
+    expect(cookie).toContain('hint=1');
+
+    const logoutRes = await fetch(`${baseUrl}/auth/logout`, { method: 'POST' });
+    const clearedCookie = logoutRes.headers.get('set-cookie');
+    expect(clearedCookie).toContain('custom_session=;');
+    expect(clearedCookie).toContain('hint=;');
+  });
+
+  test('onEmailVerified fires after a successful verification', async () => {
+    await fetch(`${baseUrl}/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'notify@test.com', password: 'password123' }),
+    });
+    const code = mailer.sentVerification.find((entry) => entry.email === 'notify@test.com')!.code;
+    await fetch(`${baseUrl}/auth/verify-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'notify@test.com', code }),
+    });
+    // onEmailVerified is fire-and-forget; give the microtask queue a tick to run it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(verifiedUsers).toContain('notify@test.com');
+  });
+
+  test('mapMeUser shapes the /me response', async () => {
+    await fetch(`${baseUrl}/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Client-Type': 'mobile' },
+      body: JSON.stringify({ email: 'me@test.com', password: 'password123' }),
+    });
+    const code = mailer.sentVerification.find((entry) => entry.email === 'me@test.com')!.code;
+    await fetch(`${baseUrl}/auth/verify-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Client-Type': 'mobile' },
+      body: JSON.stringify({ email: 'me@test.com', code }),
+    });
+    const loginRes = await fetch(`${baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Client-Type': 'mobile' },
+      body: JSON.stringify({ email: 'me@test.com', password: 'password123' }),
+    });
+    const loginBody = (await loginRes.json()) as { data: { accessToken: string } };
+
+    const meRes = await fetch(`${baseUrl}/auth/me`, {
+      headers: { Authorization: `Bearer ${loginBody.data.accessToken}` },
+    });
+    const meBody = (await meRes.json()) as { data: { user: { verified: boolean } } };
+    expect(meBody.data.user.verified).toBe(true);
+  });
+});

@@ -77,6 +77,18 @@ describe('signup', () => {
     ).rejects.toBeInstanceOf(AuthError);
     expect(mailer.sentVerification.length).toBe(1);
   });
+
+  test('verificationCodeLength changes the generated code length', async () => {
+    const { service, mailer } = setup({ verificationCodeLength: 7 });
+    await service.signup({ email: 'a@test.com', password: 'password123' });
+    expect(mailer.sentVerification[0]!.code.length).toBe(7);
+  });
+
+  test('a custom generateVerificationCode overrides the built-in generator entirely', async () => {
+    const { service, mailer } = setup({ generateVerificationCode: () => 'FIXED-CODE' });
+    await service.signup({ email: 'a@test.com', password: 'password123' });
+    expect(mailer.sentVerification[0]!.code).toBe('FIXED-CODE');
+  });
 });
 
 describe('verifyEmail', () => {

@@ -35,6 +35,8 @@ export function createRawRefreshToken(): string {
   return crypto.randomBytes(48).toString('base64url');
 }
 
-export function generateVerificationCode(): string {
-  return crypto.randomInt(100000, 999999).toString();
+export function generateVerificationCode(length = 6): string {
+  const min = 10 ** (length - 1);
+  const max = 10 ** length;
+  return crypto.randomInt(min, max).toString();
 }

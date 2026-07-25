@@ -1,7 +1,7 @@
 {
   "name": "@aizvi/auth-sqlite",
   "version": "1.0.1",
-  "description": "SQLite storage adapter for @aizvi/auth. Uses bun:sqlite under Bun and better-sqlite3 under Node.js, chosen automatically.",
+  "description": "SQLite storage adapter for @aizvi/auth. sqliteAdapter() auto-picks bun:sqlite under Bun and better-sqlite3 under Node.js; createSqliteAuthAdapter() also works with any driver you already have open, including Node's built-in node:sqlite.",
   "keywords": [
     "auth",
     "authentication",
@@ -50,7 +50,7 @@
     "dev": "tsup --watch",
     "test": "bun run test:bun && bun run test:node",
     "test:bun": "bun test test/adapter.bun.test.ts",
-    "test:node": "tsx --test \"test/adapter.node.test.ts\"",
+    "test:node": "tsx --test \"test/adapter.node.test.ts\" \"test/adapter.node-sqlite.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
