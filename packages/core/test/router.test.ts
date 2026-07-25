@@ -206,6 +206,22 @@ describe('auth router with custom config hooks', () => {
     expect(errBody.status_message).toBe('ERROR');
   });
 
+  test('formatErrorResponse also applies to /me\'s own auth guard, not just the route handler', async () => {
+    const noTokenRes = await fetch(`${baseUrl}/auth/me`);
+    const noTokenBody = (await noTokenRes.json()) as { status: number; status_message: string };
+    expect(noTokenRes.status).toBe(401);
+    expect(noTokenBody.status).toBe(401);
+    expect(noTokenBody.status_message).toBe('ERROR');
+    expect('success' in noTokenBody).toBe(false);
+
+    const badTokenRes = await fetch(`${baseUrl}/auth/me`, {
+      headers: { Authorization: 'Bearer not-a-real-token' },
+    });
+    const badTokenBody = (await badTokenRes.json()) as { status: number; status_message: string };
+    expect(badTokenRes.status).toBe(401);
+    expect(badTokenBody.status).toBe(401);
+  });
+
   test('setAuthCookie/clearAuthCookie overrides are used instead of the defaults', async () => {
     await fetch(`${baseUrl}/auth/signup`, {
       method: 'POST',
