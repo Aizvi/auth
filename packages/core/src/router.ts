@@ -1,10 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import { Router } from 'express';
-import { clearAuthCookie, setAuthCookie } from './cookie';
+import { clearAuthCookie, getAuthCookie, setAuthCookie } from './cookie';
 import type { CookieConfig } from './cookie';
-import { authMiddleware } from './middleware';
-import type { AuthenticatedRequest } from './middleware';
 import { AuthError, createAuthService } from './service';
+import { verifyToken } from './session';
 import type { AuthAdapter, EmailSender, PublicUser, User } from './types';
 
 export interface AuthRouterConfig {
@@ -57,6 +56,14 @@ export interface AuthRouterConfig {
 
 function isMobileClient(req: Request): boolean {
   return String(req.get('X-Client-Type') || '').toLowerCase() === 'mobile';
+}
+
+function getBearerToken(req: Request): string | null {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) {
+    return null;
+  }
+  return header.slice('Bearer '.length).trim();
 }
 
 function wrapAsync(handler: (req: Request, res: Response, next: NextFunction) => Promise<void>) {
@@ -212,14 +219,22 @@ export function createAuthRouter(userConfig: AuthRouterConfig): Router {
 
   router.get(
     '/me',
-    authMiddleware(userConfig.jwtSecret, cookieConfig.name),
     wrapAsync(async (req, res) => {
-      const userId = (req as AuthenticatedRequest).user?.id;
-      if (!userId) {
+      // Inlined rather than delegating to the standalone authMiddleware()
+      // helper, so a missing/invalid token still goes through
+      // formatErrorResponse like every other error in this router.
+      const token = getAuthCookie(req, cookieConfig.name) || getBearerToken(req);
+      if (!token) {
         respondError(res, 401, 'Unauthorized');
         return;
       }
-      const user = await userConfig.adapter.findUserById(userId);
+      const decoded = verifyToken(token, userConfig.jwtSecret);
+      if (!decoded) {
+        respondError(res, 401, 'Invalid or expired token');
+        return;
+      }
+
+      const user = await userConfig.adapter.findUserById(decoded.id);
       if (!user) {
         throw new AuthError('User not found', 404);
       }
