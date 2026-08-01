@@ -1,0 +1,62 @@
+{
+  "name": "@aizvi/auth-postgres",
+  "version": "1.0.0",
+  "description": "PostgreSQL storage adapter for @aizvi/auth. postgresAdapter() opens its own connection pool via pg; createPostgresAuthAdapter() also works with any client you already have open, including pg.Pool, pg.Client, or @electric-sql/pglite.",
+  "keywords": [
+    "auth",
+    "authentication",
+    "postgres",
+    "postgresql",
+    "pg",
+    "database-adapter",
+    "storage-adapter",
+    "typescript"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aizvi/auth.git",
+    "directory": "packages/postgres"
+  },
+  "homepage": "https://github.com/Aizvi/auth/tree/main/packages/postgres#readme",
+  "bugs": {
+    "url": "https://github.com/Aizvi/auth/issues"
+  },
+  "type": "commonjs",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "tsx --test \"test/adapter.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@aizvi/auth": "^1.1.1"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@aizvi/auth": "workspace:*",
+    "@electric-sql/pglite": "^0.2.17",
+    "@types/pg": "^8.11.10",
+    "tsup": "^8.3.0",
+    "tsx": "^4.23.1",
+    "typescript": "^5.6.3"
+  }
+}

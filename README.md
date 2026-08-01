@@ -10,13 +10,14 @@ mobile app all just call the HTTP endpoints this package mounts (`/auth/login`,
 
 ## Packages
 
-| Package                                | Publishes as         | What it does                                                                                          |
-| -------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------- |
-| [`packages/core`](./packages/core)     | `@aizvi/auth`        | All auth logic plus an Express router factory. Has no database of its own; it takes an `AuthAdapter`. |
-| [`packages/sqlite`](./packages/sqlite) | `@aizvi/auth-sqlite` | A SQLite (`better-sqlite3`) implementation of `AuthAdapter`.                                          |
+| Package                                    | Publishes as           | What it does                                                                                          |
+| ------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| [`packages/core`](./packages/core)         | `@aizvi/auth`          | All auth logic plus an Express router factory. Has no database of its own; it takes an `AuthAdapter`. |
+| [`packages/sqlite`](./packages/sqlite)     | `@aizvi/auth-sqlite`   | A SQLite (`better-sqlite3`) implementation of `AuthAdapter`.                                          |
+| [`packages/postgres`](./packages/postgres) | `@aizvi/auth-postgres` | A PostgreSQL (`pg`) implementation of `AuthAdapter`.                                                  |
 
-Other databases (Postgres, etc.) are supported by writing a small adapter against the
-same `AuthAdapter` interface. See [`packages/core/src/types.ts`](./packages/core/src/types.ts).
+Other databases (MySQL, MongoDB, etc.) are supported by writing a small adapter against
+the same `AuthAdapter` interface. See [`packages/core/src/types.ts`](./packages/core/src/types.ts).
 
 ## Install
 
@@ -27,6 +28,15 @@ npm install @aizvi/auth @aizvi/auth-sqlite express
 pnpm add @aizvi/auth @aizvi/auth-sqlite express
 yarn add @aizvi/auth @aizvi/auth-sqlite express
 bun add @aizvi/auth @aizvi/auth-sqlite express
+```
+
+Or, using Postgres instead of SQLite:
+
+```bash
+npm install @aizvi/auth @aizvi/auth-postgres express
+pnpm add @aizvi/auth @aizvi/auth-postgres express
+yarn add @aizvi/auth @aizvi/auth-postgres express
+bun add @aizvi/auth @aizvi/auth-postgres express
 ```
 
 ## Usage
@@ -49,6 +59,21 @@ app.use(
 );
 
 app.listen(3000);
+```
+
+Or, using `@aizvi/auth-postgres` instead:
+
+```ts
+import { postgresAdapter } from '@aizvi/auth-postgres';
+
+app.use(
+  '/auth',
+  createAuthRouter({
+    adapter: await postgresAdapter({ connectionString: process.env.DATABASE_URL! }),
+    mailer: myEmailSender,
+    jwtSecret: process.env.JWT_SECRET!,
+  })
+);
 ```
 
 ## API routes
@@ -85,7 +110,7 @@ bun run lint
 ```
 
 `test` and `typecheck` each build `packages/core` first automatically, since
-`packages/sqlite` resolves `@aizvi/auth` through its built output.
+`packages/sqlite` and `packages/postgres` both resolve `@aizvi/auth` through its built output.
 
 ## Releasing
 
@@ -96,7 +121,7 @@ Releases are automated via the [Changesets GitHub Action](https://github.com/cha
 2. Once the PR is merged to `main`, the release workflow opens (or updates) a
    **"Version Packages"** pull request that applies the version bump(s) and updates each
    package's changelog.
-3. Merging that PR triggers the workflow to build both packages and publish them to npm
+3. Merging that PR triggers the workflow to build all packages and publish them to npm
    automatically. No manual `npm publish` step required.
 
 To do any of this manually instead (e.g. for a one-off local release):
@@ -104,7 +129,7 @@ To do any of this manually instead (e.g. for a one-off local release):
 ```bash
 bun run changeset   # describe the change, choose a version bump
 bun run version     # apply version bumps + update changelogs
-bun run release     # build both packages and publish to npm
+bun run release     # build all packages and publish to npm
 ```
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`,
