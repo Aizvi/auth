@@ -18,8 +18,9 @@ rotation, and verification codes, is handled for you.
   mobile app**. This package handles both out of the box.
 - You don't want to be locked into one database. Postgres, MySQL, SQLite,
   MongoDB, anything works, as long as you (or someone else) has written a
-  small adapter for it. A ready-made SQLite adapter is available as
-  [`@aizvi/auth-sqlite`](https://www.npmjs.com/package/@aizvi/auth-sqlite).
+  small adapter for it. Ready-made adapters are available for
+  [SQLite](https://www.npmjs.com/package/@aizvi/auth-sqlite) and
+  [PostgreSQL](https://www.npmjs.com/package/@aizvi/auth-postgres).
 - Your frontend can be anything: React, Vue, Angular, Next.js, or a mobile
   app, because it never talks to this package directly. It just calls plain
   HTTP endpoints like `POST /auth/login` with `fetch`.
@@ -147,17 +148,17 @@ const { data } = await res.json(); // { user, accessToken, refreshToken }
 All routes are mounted under whatever path you choose (`/auth` in the
 examples above).
 
-| Method | Path                   | What it does                                                                     |
-| ------ | ---------------------- | --------------------------------------------------------------------------------- |
-| POST   | `/signup`              | Creates an account and emails a verification code.                                |
-| POST   | `/verify-email`        | Confirms a verification code, marks the account verified, and signs the user in.  |
+| Method | Path                   | What it does                                                                       |
+| ------ | ---------------------- | ---------------------------------------------------------------------------------- |
+| POST   | `/signup`              | Creates an account and emails a verification code.                                 |
+| POST   | `/verify-email`        | Confirms a verification code, marks the account verified, and signs the user in.   |
 | POST   | `/resend-verification` | Sends a new verification code (rate limited by `verificationCodeCooldownSeconds`). |
-| POST   | `/login`               | Signs in with email and password.                                                 |
-| POST   | `/refresh`             | Exchanges a mobile refresh token for a new access and refresh token pair.         |
-| POST   | `/forgot-password`     | Emails a password reset code, if the account exists.                              |
-| POST   | `/reset-password`      | Sets a new password using a reset code.                                           |
-| GET    | `/me`                  | Returns the signed in user. Requires a valid session.                             |
-| POST   | `/logout`              | Signs out and invalidates the refresh token, if one was provided.                 |
+| POST   | `/login`               | Signs in with email and password.                                                  |
+| POST   | `/refresh`             | Exchanges a mobile refresh token for a new access and refresh token pair.          |
+| POST   | `/forgot-password`     | Emails a password reset code, if the account exists.                               |
+| POST   | `/reset-password`      | Sets a new password using a reset code.                                            |
+| GET    | `/me`                  | Returns the signed in user. Requires a valid session.                              |
+| POST   | `/logout`              | Signs out and invalidates the refresh token, if one was provided.                  |
 
 Every error response includes a message describing what went wrong. For
 example, "Invalid email or password" or "Please wait 42 seconds before
@@ -369,26 +370,26 @@ curl -X POST http://localhost:3000/auth/logout \
 
 `createAuthRouter(config)` accepts:
 
-| Option                            | Required | Default                            | What it controls |
-| ---------------------------------- | -------- | ------------------------------------ | ----------------- |
-| `adapter`                          | yes      | (none)                               | Your database adapter. See [Bring your own database](#bring-your-own-database). |
-| `mailer`                           | yes      | (none)                               | Your email sender. See [Bring your own email provider](#bring-your-own-email-provider). |
-| `jwtSecret`                        | yes      | (none)                               | Secret used to sign session and access tokens. |
-| `cookieName`                       | no       | `"auth_token"`                       | Name of the web session cookie. |
-| `cookieSecure`                     | no       | `true` in production                 | Whether the cookie requires HTTPS. |
-| `cookieSameSite`                   | no       | `"Lax"`                              | Cookie `SameSite` attribute (`"Lax"`, `"Strict"`, or `"None"`). |
-| `webTokenExpiresIn`                | no       | `"7d"`                               | How long a web session lasts. |
-| `accessTokenExpiresIn`             | no       | `"15m"`                              | How long a mobile access token lasts before it needs refreshing. |
-| `refreshTokenDays`                 | no       | `90`                                 | How many days a mobile refresh token stays valid if unused. |
-| `verificationCodeCooldownSeconds`  | no       | `60`                                 | Minimum time between resend requests for the same account. |
-| `verificationCodeExpiryMinutes`    | no       | `15`                                 | How long a verification or reset code stays valid. |
-| `verificationCodeLength`           | no       | `6`                                  | Digits in a generated code. Ignored if `generateVerificationCode` is set. |
-| `generateVerificationCode`         | no       | a random numeric code generator      | Supply your own function (`() => string`) for full control over the code format. |
-| `formatSuccessResponse`            | no       | `{ success: true, message, data }`   | Reshape every successful JSON response. Receives `(statusCode, message, data)`. |
-| `formatErrorResponse`              | no       | `{ success: false, message, code }`  | Reshape every error JSON response. Receives `(statusCode, message, code)`. |
-| `setAuthCookie` / `clearAuthCookie`| no       | a single httpOnly cookie             | Override exactly how the web session cookie is written and cleared. |
-| `mapMeUser`                        | no       | `{ id, email }`                      | Add extra fields to what `GET /me` returns, for example `isVerified` or `createdAt`. |
-| `onEmailVerified`                  | no       | (none)                               | A function called after a signup code is confirmed for the first time. Never blocks or fails the response. |
+| Option                              | Required | Default                             | What it controls                                                                                           |
+| ----------------------------------- | -------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `adapter`                           | yes      | (none)                              | Your database adapter. See [Bring your own database](#bring-your-own-database).                            |
+| `mailer`                            | yes      | (none)                              | Your email sender. See [Bring your own email provider](#bring-your-own-email-provider).                    |
+| `jwtSecret`                         | yes      | (none)                              | Secret used to sign session and access tokens.                                                             |
+| `cookieName`                        | no       | `"auth_token"`                      | Name of the web session cookie.                                                                            |
+| `cookieSecure`                      | no       | `true` in production                | Whether the cookie requires HTTPS.                                                                         |
+| `cookieSameSite`                    | no       | `"Lax"`                             | Cookie `SameSite` attribute (`"Lax"`, `"Strict"`, or `"None"`).                                            |
+| `webTokenExpiresIn`                 | no       | `"7d"`                              | How long a web session lasts.                                                                              |
+| `accessTokenExpiresIn`              | no       | `"15m"`                             | How long a mobile access token lasts before it needs refreshing.                                           |
+| `refreshTokenDays`                  | no       | `90`                                | How many days a mobile refresh token stays valid if unused.                                                |
+| `verificationCodeCooldownSeconds`   | no       | `60`                                | Minimum time between resend requests for the same account.                                                 |
+| `verificationCodeExpiryMinutes`     | no       | `15`                                | How long a verification or reset code stays valid.                                                         |
+| `verificationCodeLength`            | no       | `6`                                 | Digits in a generated code. Ignored if `generateVerificationCode` is set.                                  |
+| `generateVerificationCode`          | no       | a random numeric code generator     | Supply your own function (`() => string`) for full control over the code format.                           |
+| `formatSuccessResponse`             | no       | `{ success: true, message, data }`  | Reshape every successful JSON response. Receives `(statusCode, message, data)`.                            |
+| `formatErrorResponse`               | no       | `{ success: false, message, code }` | Reshape every error JSON response. Receives `(statusCode, message, code)`.                                 |
+| `setAuthCookie` / `clearAuthCookie` | no       | a single httpOnly cookie            | Override exactly how the web session cookie is written and cleared.                                        |
+| `mapMeUser`                         | no       | `{ id, email }`                     | Add extra fields to what `GET /me` returns, for example `isVerified` or `createdAt`.                       |
+| `onEmailVerified`                   | no       | (none)                              | A function called after a signup code is confirmed for the first time. Never blocks or fails the response. |
 
 ## Customization examples
 
@@ -518,10 +519,13 @@ Already available:
 - **[`@aizvi/auth-sqlite`](https://www.npmjs.com/package/@aizvi/auth-sqlite)**:
   SQLite, including support for Node's built in `node:sqlite`, so you can
   point it at a database connection you already have.
+- **[`@aizvi/auth-postgres`](https://www.npmjs.com/package/@aizvi/auth-postgres)**:
+  PostgreSQL, backed by `pg`, so you can point it at a `pg.Pool` or
+  `pg.Client` you already have.
 
-Writing your own adapter for Postgres, MySQL, MongoDB, or anything else is
-usually a small, focused piece of code: a handful of queries mapped onto the
-interface above.
+Writing your own adapter for MySQL, MongoDB, or anything else is usually a
+small, focused piece of code: a handful of queries mapped onto the interface
+above.
 
 ## Bring your own email provider
 
@@ -568,8 +572,7 @@ import { getAuthCookie, verifyToken } from '@aizvi/auth';
 
 function myAuthMiddleware(req, res, next) {
   const token =
-    getAuthCookie(req, 'auth_token') ||
-    (req.headers.authorization || '').replace(/^Bearer /, '');
+    getAuthCookie(req, 'auth_token') || (req.headers.authorization || '').replace(/^Bearer /, '');
 
   const decoded = token ? verifyToken(token, process.env.JWT_SECRET!) : null;
   if (!decoded) {

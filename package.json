@@ -6,12 +6,12 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "bun run --cwd packages/core build && bun run --cwd packages/sqlite build",
-    "test": "bun run build && bun test packages/core && bun run --cwd packages/sqlite test",
+    "build": "bun run --cwd packages/core build && bun run --cwd packages/sqlite build && bun run --cwd packages/postgres build",
+    "test": "bun run build && bun test packages/core && bun run --cwd packages/sqlite test && bun run --cwd packages/postgres test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"packages/**/*.{ts,md,json}\" \"*.md\"",
-    "typecheck": "bun run build && bun run --cwd packages/core typecheck && bun run --cwd packages/sqlite typecheck",
+    "typecheck": "bun run build && bun run --cwd packages/core typecheck && bun run --cwd packages/sqlite typecheck && bun run --cwd packages/postgres typecheck",
     "changeset": "changeset",
     "version": "changeset version",
     "release": "bun run build && changeset publish"

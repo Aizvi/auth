@@ -171,8 +171,8 @@ itself.
 
 ### `sqliteAdapter(options)`
 
-| Option | Required | Description |
-| ------ | -------- | ----------- |
+| Option | Required | Description                                                                                        |
+| ------ | -------- | -------------------------------------------------------------------------------------------------- |
 | `file` | yes      | Path to the SQLite file. Created automatically, including parent directories, if it doesn't exist. |
 
 Returns an adapter ready to pass to `createAuthRouter`. Also has a

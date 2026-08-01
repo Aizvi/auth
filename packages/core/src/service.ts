@@ -76,7 +76,8 @@ export function createAuthService(config: AuthServiceConfig) {
     verificationCodeExpiryMinutes,
   } = config;
   const makeVerificationCode =
-    config.generateVerificationCode ?? (() => generateVerificationCode(config.verificationCodeLength));
+    config.generateVerificationCode ??
+    (() => generateVerificationCode(config.verificationCodeLength));
 
   function assertVerificationCooldown(user: User): void {
     if (!user.updatedAt || verificationCodeCooldownSeconds <= 0) {
