@@ -206,7 +206,7 @@ describe('auth router with custom config hooks', () => {
     expect(errBody.status_message).toBe('ERROR');
   });
 
-  test('formatErrorResponse also applies to /me\'s own auth guard, not just the route handler', async () => {
+  test("formatErrorResponse also applies to /me's own auth guard, not just the route handler", async () => {
     const noTokenRes = await fetch(`${baseUrl}/auth/me`);
     const noTokenBody = (await noTokenRes.json()) as { status: number; status_message: string };
     expect(noTokenRes.status).toBe(401);
