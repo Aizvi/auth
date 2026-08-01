@@ -1,6 +1,6 @@
 {
   "name": "@aizvi/auth-postgres",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "PostgreSQL storage adapter for @aizvi/auth. postgresAdapter() opens its own connection pool via pg; createPostgresAuthAdapter() also works with any client you already have open, including pg.Pool, pg.Client, or @electric-sql/pglite.",
   "keywords": [
     "auth",
